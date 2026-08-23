@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Registro de Micro Paradas</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#17603f">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #10131a;
+    color: #eef1f6;
+    padding-bottom: 40px;
+  }
+  header {
+    background: #151a24;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid #262c3a;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  header h1 { font-size: 17px; margin: 0 0 10px; font-weight: 600; color: #fff; }
+  .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .meta-grid label { font-size: 11px; color: #8b93a7; display: block; margin-bottom: 3px; }
+  .meta-grid input {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid #2c3444; background: #1c212c; color: #fff; font-size: 14px;
+  }
+  main { padding: 14px 16px; max-width: 720px; margin: 0 auto; }
+
+  .active-banner {
+    display: none; background: #3a2a12; border: 1px solid #9a6a1c; border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 14px; align-items: center; justify-content: space-between;
+  }
+  .active-banner.show { display: flex; }
+  .active-banner .info { font-size: 14px; }
+  .active-banner .info b { display: block; font-size: 16px; color: #ffcf80; }
+  .active-banner .timer { font-size: 13px; color: #d8c6a3; margin-top: 2px; }
+  .finish-btn {
+    background: #d84e2a; color: #fff; border: none; border-radius: 10px;
+    padding: 12px 18px; font-size: 15px; font-weight: 600; min-width: 110px;
+  }
+  .finish-btn:active { opacity: 0.8; }
+
+  h2.section {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em;
+    color: #8b93a7; margin: 18px 0 8px;
+  }
+
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cause-btn {
+    background: #1c212c; border: 1px solid #2c3444; color: #eef1f6;
+    border-radius: 10px; padding: 12px 10px; font-size: 13px; line-height: 1.3;
+    text-align: left; min-height: 54px;
+  }
+  .cause-btn:active { background: #262e3d; }
+  .cause-btn:disabled { opacity: 0.35; }
+
+  .tab-bar {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab-bar::-webkit-scrollbar { display: none; }
+  .tab-chip {
+    flex: 0 0 auto; background: #1c212c; border: 1px solid #2c3444; color: #b7bdc9;
+    border-radius: 999px; padding: 8px 14px; font-size: 12.5px; white-space: nowrap; font-weight: 600;
+  }
+  .tab-chip.active { background: #2b3f5c; border-color: #3d5c86; color: #cfe4ff; }
+
+  .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .cat-grid .cause-btn { min-height: 50px; font-size: 12.5px; }
+
+  .other-row button {
+    background: #2b3244; border: 1px solid #3a4356; color: #fff;
+    border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 600;
+  }
+  .other-row button:disabled { opacity: 0.35; }
+
+  .other-row { display: flex; gap: 8px; margin-top: 8px; }
+  .other-row input {
+    flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3444;
+    background: #1c212c; color: #fff; font-size: 14px;
+  }
+
+  .log-item {
+    background: #171b24; border: 1px solid #262c3a; border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 8px; display: flex;
+    justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  .log-item .desc { font-size: 13.5px; color: #eef1f6; }
+  .log-item .time { font-size: 11.5px; color: #8b93a7; margin-top: 3px; }
+  .log-item .dur { font-size: 13px; font-weight: 600; color: #ffcf80; white-space: nowrap; }
+  .log-item.encurso .dur { color: #7ec7ff; }
+  .log-item .del { background: none; border: none; color: #6b7284; font-size: 18px; padding: 0 2px; }
+
+  .empty-note { color: #6b7284; font-size: 13px; text-align: center; padding: 18px 0; }
+
+  .actions-row { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .actions-row button {
+    flex: 1; min-width: 120px; padding: 12px; border-radius: 10px;
+    font-size: 14px; font-weight: 600; border: 1px solid #2c3444;
+  }
+  #btn-export-xlsx { background: #17603f; color: #fff; border-color: #1e7a50; }
+  #btn-export-csv { background: #1c212c; color: #7ec7ff; border-color: #2c3444; }
+  #btn-copy { background: #1c212c; color: #b7bdc9; border-color: #2c3444; }
+  #btn-reset { background: #1c212c; color: #d88; border-color: #3a2c2c; }
+
+  .total-bar {
+    background: #171b24; border: 1px solid #262c3a; border-radius: 10px;
+    padding: 10px 14px; margin-top: 10px; display: flex; justify-content: space-between; font-size: 13.5px;
+  }
+  .total-bar b { color: #ffcf80; }
+
+  #copy-box { display: none; margin-top: 10px; }
+  #copy-box textarea {
+    width: 100%; height: 90px; background: #1c212c; color: #eef1f6;
+    border: 1px solid #2c3444; border-radius: 8px; font-size: 11px; padding: 8px;
+  }
+  .hint { font-size: 11.5px; color: #6b7284; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Registro de micro paradas</h1>
+  <div class="meta-grid">
+    <div><label>Fecha</label><input type="date" id="meta-fecha"></div>
+    <div>
+      <label>Máquina</label>
+      <select id="meta-maquina" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #2c3444;background:#1c212c;color:#fff;font-size:14px;">
+        <option value="MAQ-01">MAQ-01</option>
+        <option value="MAQ-02">MAQ-02</option>
+      </select>
+    </div>
+    <div><label>Turno</label><input type="text" id="meta-turno" placeholder="DIA"></div>
+    <div><label>Responsable</label><input type="text" id="meta-responsable" placeholder="mariela"></div>
+  </div>
+  <div style="margin-top:8px;">
+    <label style="font-size:11px;color:#8b93a7;display:block;margin-bottom:3px;">URL de Google Sheet (Apps Script)</label>
+    <input type="url" id="meta-sheeturl" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #2c3444;background:#1c212c;color:#fff;font-size:13px;">
+  </div>
+  <div id="sync-status" style="font-size:11px;color:#6b7284;margin-top:6px;">Sin conectar a Drive — los datos solo quedan en la tablet.</div>
+</header>
+
+<main>
+
+  <div class="active-banner" id="active-banner">
+    <div class="info">
+      <b id="active-desc">-</b>
+      <span class="timer" id="active-timer">00:00</span>
+    </div>
+    <button class="finish-btn" id="btn-finish">Finalizar</button>
+  </div>
+
+  <h2 class="section">Causas más frecuentes</h2>
+  <div class="quick-grid" id="quick-grid"></div>
+
+  <h2 class="section">Todas las causas por categoría (1 toque)</h2>
+  <div class="tab-bar" id="tab-bar"></div>
+  <div class="cat-grid" id="cat-grid"></div>
+  <div class="other-row">
+    <input type="text" id="other-input" placeholder="Causa distinta (texto libre)">
+    <button id="btn-other">Iniciar</button>
+  </div>
+
+  <h2 class="section">Registro del turno</h2>
+  <div id="log-list"></div>
+  <div class="empty-note" id="empty-note">Aún no hay paradas registradas.</div>
+
+  <div class="total-bar">
+    <span>Total tiempo muerto</span>
+    <b id="total-min">0 min</b>
+  </div>
+
+  <div class="actions-row">
+    <button id="btn-install" style="display:none; background:#2b3f5c; color:#cfe4ff; border-color:#3d5c86;">Instalar app</button>
+    <button id="btn-export-xlsx">Descargar Excel (.xlsx)</button>
+    <button id="btn-export-csv">Descargar CSV</button>
+    <button id="btn-sync-now">Sincronizar ahora</button>
+    <button id="btn-copy">Copiar datos</button>
+    <button id="btn-reset">Vaciar turno</button>
+  </div>
+  <div class="hint" id="dl-hint"></div>
+
+  <div id="copy-box">
+    <textarea id="copy-text" readonly></textarea>
+  </div>
+
+</main>
+
+<script>
+const CATEGORIES = [
+  "PARADA POR PRODUCCIÓN",
+  "RRHH",
+  "PARADA POR SELECCIÓN",
+  "PARADA POR CAMARA DE REFRIGERACION",
+  "PARADA POR MANTENIMIENTO",
+  "PARADA POR CAPACITACION AL PERSONAL",
+  "ATASCO DE EMBUDO",
+  "PARADA POR LIMPIEZA RAPIDA",
+  "PARADA POR LIMPIEZA",
+  "BAJO RENDIMIENTO DE PESADORAS",
+  "FALTA DE MATERIA PRIMA POR CUBETEADOR",
+  "INIFICIENCIA DE MAQUINISTA",
+  "BAJO RENDIMIENTO DE ABASTECEDOR",
+  "FALTA DE MP T°",
+  "PARADA CAMBIO DE BALANZA",
+  "PARADA POR CAMBIO DE LINEA",
+  "PARADA POR REGULACION DE SALMUERA",
+  "PARADA POR SSOMA",
+  "PARADA POR FALTA DE OPERARIOS",
+  "OPERARIO PERMISO SSHH",
+  "OPER.PERMISO TOMAR AGUA",
+  "OPER.PERMISO TOMAR MEDICINA",
+  "PARADA POR CALIDAD"
+];
+
+const QUICK = [
+  "BAJO RENDIMIENTO DE PESADORAS",
+  "PARADA POR LIMPIEZA RAPIDA",
+  "PARADA POR MANTENIMIENTO",
+  "PARADA POR PRODUCCIÓN"
+];
+
+const GROUPS = {
+  "Proceso / producción": ["PARADA POR PRODUCCIÓN","PARADA POR SELECCIÓN","ATASCO DE EMBUDO","BAJO RENDIMIENTO DE PESADORAS","BAJO RENDIMIENTO DE ABASTECEDOR","INIFICIENCIA DE MAQUINISTA","PARADA POR CALIDAD"],
+  "Mantenimiento / calibración": ["PARADA POR MANTENIMIENTO","PARADA POR CAMARA DE REFRIGERACION","PARADA CAMBIO DE BALANZA","PARADA POR CAMBIO DE LINEA","PARADA POR REGULACION DE SALMUERA"],
+  "Limpieza": ["PARADA POR LIMPIEZA RAPIDA","PARADA POR LIMPIEZA"],
+  "Insumos": ["FALTA DE MATERIA PRIMA POR CUBETEADOR","FALTA DE MP T°"],
+  "Personal": ["PARADA POR CAPACITACION AL PERSONAL","PARADA POR FALTA DE OPERARIOS","OPERARIO PERMISO SSHH","OPER.PERMISO TOMAR AGUA","OPER.PERMISO TOMAR MEDICINA","PARADA POR SSOMA","RRHH"],
+  "Otros": ["REFRIGERIO"]
+};
+
+let state = { meta: {}, entries: [] };
+let timerInterval = null;
+const STORAGE_KEY = 'microparadas-turno-actual';
+
+function todayStr() { return new Date().toISOString().slice(0,10); }
+function pad(n) { return String(n).padStart(2, '0'); }
+function nowHM() { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function nowTs() { return Date.now(); }
+
+async function loadState() {
+  try {
+    const res = await window.storage.get(STORAGE_KEY, false);
+    if (res && res.value) state = JSON.parse(res.value);
+  } catch (e) { state = { meta: {}, entries: [] }; }
+  if (!state.meta) state.meta = {};
+  if (!state.meta.fecha) state.meta.fecha = todayStr();
+  document.getElementById('meta-fecha').value = state.meta.fecha || todayStr();
+  document.getElementById('meta-maquina').value = state.meta.maquina || '';
+  document.getElementById('meta-turno').value = state.meta.turno || '';
+  document.getElementById('meta-responsable').value = state.meta.responsable || '';
+  document.getElementById('meta-sheeturl').value = state.meta.sheeturl || '';
+  updateSyncStatus();
+  render();
+}
+
+async function saveState() {
+  try { await window.storage.set(STORAGE_KEY, JSON.stringify(state), false); }
+  catch (e) { console.error('No se pudo guardar', e); }
+}
+
+function buildQuickGrid() {
+  const grid = document.getElementById('quick-grid');
+  grid.innerHTML = '';
+  QUICK.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'cause-btn';
+    btn.textContent = c;
+    btn.onclick = () => startParada(c);
+    grid.appendChild(btn);
+  });
+}
+
+let activeTab = Object.keys(GROUPS)[0];
+
+function buildTabs() {
+  const bar = document.getElementById('tab-bar');
+  bar.innerHTML = '';
+  Object.keys(GROUPS).forEach(groupName => {
+    const chip = document.createElement('button');
+    chip.className = 'tab-chip' + (groupName === activeTab ? ' active' : '');
+    chip.textContent = groupName;
+    chip.onclick = () => { activeTab = groupName; buildTabs(); buildCatGrid(); };
+    bar.appendChild(chip);
+  });
+}
+
+function buildCatGrid() {
+  const grid = document.getElementById('cat-grid');
+  grid.innerHTML = '';
+  GROUPS[activeTab].forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'cause-btn';
+    btn.textContent = c;
+    btn.onclick = () => startParada(c);
+    grid.appendChild(btn);
+  });
+}
+
+function hasActive() { return state.entries.some(e => !e.fin); }
+
+function startParada(desc) {
+  if (hasActive()) return;
+  state.entries.unshift({
+    id: nowTs() + '-' + Math.random().toString(36).slice(2,7),
+    desc: desc, inicioHM: nowHM(), inicioTs: nowTs(), fin: null, finHM: null
+  });
+  saveState(); render();
+}
+
+function finishActive() {
+  const e = state.entries.find(x => !x.fin);
+  if (!e) return;
+  e.fin = nowTs(); e.finHM = nowHM();
+  saveState(); render();
+  syncEntryToSheet(e);
+}
+
+function deleteEntry(id) {
+  state.entries = state.entries.filter(e => e.id !== id);
+  saveState(); render();
+}
+
+function fmtDuration(ms) { return Math.round(ms / 60000) + ' min'; }
+function fmtTimer(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  return pad(Math.floor(totalSec / 60)) + ':' + pad(totalSec % 60);
+}
+
+function render() {
+  const active = state.entries.find(e => !e.fin);
+  const disable = !!active;
+  document.querySelectorAll('.cause-btn').forEach(btn => btn.disabled = disable);
+  document.getElementById('btn-other').disabled = disable;
+
+  const banner = document.getElementById('active-banner');
+  if (active) {
+    banner.classList.add('show');
+    document.getElementById('active-desc').textContent = active.desc;
+    if (!timerInterval) {
+      timerInterval = setInterval(() => {
+        const el = document.getElementById('active-timer');
+        if (el) el.textContent = fmtTimer(nowTs() - active.inicioTs);
+      }, 1000);
+    }
+  } else {
+    banner.classList.remove('show');
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  }
+
+  const list = document.getElementById('log-list');
+  const emptyNote = document.getElementById('empty-note');
+  list.innerHTML = '';
+  emptyNote.style.display = state.entries.length === 0 ? 'block' : 'none';
+
+  let totalMin = 0;
+  state.entries.forEach(e => {
+    const item = document.createElement('div');
+    item.className = 'log-item' + (!e.fin ? ' encurso' : '');
+    const durMs = (e.fin ? e.fin : nowTs()) - e.inicioTs;
+    if (e.fin) totalMin += Math.round(durMs / 60000);
+    item.innerHTML = `
+      <div>
+        <div class="desc">${e.desc}</div>
+        <div class="time">${e.inicioHM} - ${e.finHM ? e.finHM : 'en curso'}</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <div class="dur">${e.fin ? fmtDuration(durMs) : 'en curso'}</div>
+        <button class="del" data-id="${e.id}" aria-label="Eliminar">&times;</button>
+      </div>`;
+    list.appendChild(item);
+  });
+  document.getElementById('total-min').textContent = totalMin + ' min';
+  list.querySelectorAll('.del').forEach(btn => { btn.onclick = () => deleteEntry(btn.getAttribute('data-id')); });
+}
+
+function saveMeta() {
+  state.meta = {
+    fecha: document.getElementById('meta-fecha').value,
+    maquina: document.getElementById('meta-maquina').value,
+    turno: document.getElementById('meta-turno').value,
+    responsable: document.getElementById('meta-responsable').value,
+    sheeturl: document.getElementById('meta-sheeturl').value.trim()
+  };
+  saveState();
+  updateSyncStatus();
+}
+['meta-fecha','meta-maquina','meta-turno','meta-responsable','meta-sheeturl'].forEach(id => {
+  document.getElementById(id).addEventListener('change', saveMeta);
+});
+
+function updateSyncStatus(msg) {
+  const el = document.getElementById('sync-status');
+  if (msg) { el.textContent = msg; return; }
+  el.textContent = state.meta.sheeturl
+    ? 'Conectado a Drive. Cada parada finalizada se guarda sola.'
+    : 'Sin conectar a Drive — los datos solo quedan en la tablet.';
+}
+
+async function syncEntryToSheet(e) {
+  if (!state.meta.sheeturl || !e.fin) return;
+  const min = Math.round((e.fin - e.inicioTs) / 60000);
+  const payload = {
+    fecha: state.meta.fecha || '',
+    maquina: state.meta.maquina || '',
+    turno: state.meta.turno || '',
+    responsable: state.meta.responsable || '',
+    inicioHM: e.inicioHM,
+    finHM: e.finHM,
+    area: 'PRODUCCIÓN',
+    tiempoMin: min,
+    descripcion: e.desc
+  };
+  try {
+    await fetch(state.meta.sheeturl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    e.synced = true;
+    updateSyncStatus('Última parada enviada a Drive: ' + e.finHM);
+  } catch (err) {
+    e.synced = false;
+    updateSyncStatus('No se pudo conectar a Drive. Se reintentará con "Sincronizar ahora".');
+  }
+  saveState();
+}
+
+document.getElementById('btn-sync-now').onclick = async () => {
+  if (!state.meta.sheeturl) { updateSyncStatus('Primero pega la URL de Google Sheet arriba.'); return; }
+  const pending = state.entries.filter(e => e.fin && !e.synced);
+  if (pending.length === 0) { updateSyncStatus('Todo sincronizado con Drive.'); return; }
+  for (const e of pending) { await syncEntryToSheet(e); }
+  render();
+};
+
+document.getElementById('btn-finish').onclick = finishActive;
+document.getElementById('btn-other').onclick = () => {
+  const input = document.getElementById('other-input');
+  const val = input.value.trim();
+  if (!val) return;
+  startParada(val.toUpperCase());
+  input.value = '';
+};
+
+function buildRows() {
+  const rows = [];
+  const ordered = [...state.entries].reverse();
+  ordered.forEach((e, i) => {
+    const durMs = (e.fin ? e.fin : nowTs()) - e.inicioTs;
+    const min = e.fin ? Math.round(durMs / 60000) : '';
+    rows.push([i + 1, e.inicioHM, e.finHM || '', 'PRODUCCIÓN', state.meta.responsable || '', min, e.desc]);
+  });
+  return rows;
+}
+
+function buildResumen() {
+  const sums = {};
+  CATEGORIES.forEach(c => sums[c] = 0);
+  let otros = 0;
+  state.entries.forEach(e => {
+    if (!e.fin) return;
+    const min = Math.round((e.fin - e.inicioTs) / 60000);
+    if (sums.hasOwnProperty(e.desc)) sums[e.desc] += min;
+    else if (e.desc !== 'REFRIGERIO') otros += min;
+  });
+  const rows = CATEGORIES.map(c => [c, sums[c]]);
+  if (otros > 0) rows.push(['OTROS', otros]);
+  const total = rows.reduce((a, r) => a + r[1], 0);
+  rows.push(['TOTAL DE TIEMPO MUERTO', total]);
+  return rows;
+}
+
+function showHint(msg) { document.getElementById('dl-hint').textContent = msg; }
+
+function triggerDataUriDownload(filename, mimeType, content, isBase64) {
+  const a = document.createElement('a');
+  a.href = isBase64
+    ? `data:${mimeType};base64,${content}`
+    : `data:${mimeType};charset=utf-8,${encodeURIComponent(content)}`;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+document.getElementById('btn-export-xlsx').onclick = () => {
+  if (state.entries.length === 0) { showHint('No hay registros para exportar.'); return; }
+  try {
+    const aoa = [];
+    // Fila título (igual a tu formato)
+    aoa.push(['FORMATO DE MICRO PARADAS DE MAQ-AUT/ GENERAL']);
+    aoa.push([]);
+    // Fila de metadatos, igual disposición que tu plantilla real
+    aoa.push(['N° DE MAQUINA', state.meta.maquina || '', 'TURNO:', state.meta.turno || '', '', 'RESPONSABLE:', state.meta.responsable || '', '', 'Fecha:', state.meta.fecha || '']);
+    aoa.push([]);
+    // Encabezado de tabla, mismas columnas que tu plantilla
+    aoa.push(['N°','H.INI','H.FIN','AREA (MTT-PROD-CAL)','RESPONSABLES','TIEMPO (MIN)','DESCRIPCIÓN']);
+
+    // 23 filas fijas, igual que tu plantilla (rellena con lo capturado, vacías si no hubo)
+    const rows = buildRows();
+    let totalMin = 0;
+    for (let i = 0; i < 23; i++) {
+      if (rows[i]) {
+        const r = rows[i];
+        totalMin += (typeof r[5] === 'number') ? r[5] : 0;
+        aoa.push([i + 1, r[1], r[2], r[3], r[4], r[5], r[6]]);
+      } else {
+        aoa.push([i + 1, '', '', '', '', '', '']);
+      }
+    }
+    aoa.push(['', '', '', '', 'TOTAL:', totalMin, '']);
+    aoa.push([]);
+    aoa.push(['RESUMEN DE PÉRDIDAS']);
+    buildResumen().forEach(r => aoa.push([r[0] + ':', '', '', '', '', r[1] + ' MIN']));
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{wch:6},{wch:10},{wch:10},{wch:20},{wch:16},{wch:12},{wch:38}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'MAQ-01');
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+    const fecha = state.meta.fecha || todayStr();
+    triggerDataUriDownload(
+      `microparadas_${state.meta.maquina || 'MAQ'}_${fecha}.xlsx`,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      wbout, true
+    );
+    showHint('Si no se abrió la descarga, abre esta app instalada o en el navegador de la tablet (no en la vista previa del chat) e inténtalo de nuevo.');
+  } catch (err) {
+    showHint('No se pudo generar el Excel. Usa "Copiar datos" como alternativa.');
+  }
+};
+
+function buildCsv() {
+  const rows = [['N°','H.INI','H.FIN','AREA','RESPONSABLE','TIEMPO(MIN)','DESCRIPCION']];
+  buildRows().forEach(r => rows.push(r));
+  return rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
+}
+
+document.getElementById('btn-export-csv').onclick = () => {
+  if (state.entries.length === 0) { showHint('No hay registros para exportar.'); return; }
+  const csv = '\uFEFF' + buildCsv();
+  const fecha = state.meta.fecha || todayStr();
+  triggerDataUriDownload(`microparadas_${fecha}.csv`, 'text/csv', csv, false);
+  showHint('Si no se abrió la descarga, abre este archivo HTML directamente en el navegador de la tablet e inténtalo de nuevo.');
+};
+
+document.getElementById('btn-copy').onclick = async () => {
+  const csv = buildCsv();
+  const box = document.getElementById('copy-box');
+  const textarea = document.getElementById('copy-text');
+  textarea.value = csv;
+  box.style.display = 'block';
+  try {
+    await navigator.clipboard.writeText(csv);
+    showHint('Datos copiados. Pégalos directamente en tu Excel (Ctrl+V).');
+  } catch (e) {
+    textarea.select();
+    showHint('Selecciona el texto de abajo y cópialo manualmente (Ctrl+C).');
+  }
+};
+
+document.getElementById('btn-reset').onclick = () => {
+  if (!confirm('¿Vaciar todos los registros del turno actual?')) return;
+  state.entries = [];
+  saveState(); render();
+};
+
+buildQuickGrid();
+buildTabs();
+buildCatGrid();
+loadState();
+
+// --- Instalación como app (PWA) ---
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('btn-install').style.display = 'block';
+});
+
+document.getElementById('btn-install').onclick = async () => {
+  if (!deferredInstallPrompt) {
+    showHint('En iPhone/iPad: toca compartir → "Agregar a pantalla de inicio". En Android, usa el menú del navegador si este botón no aparece.');
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  document.getElementById('btn-install').style.display = 'none';
+};
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('btn-install').style.display = 'none';
+});
+</script>
+
+</body>
+</html>
